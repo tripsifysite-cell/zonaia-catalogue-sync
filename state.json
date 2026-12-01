@@ -2,23 +2,11 @@
   "version": 1,
   "metadataSchemaVersion": 2,
   "baseline": true,
-  "manifestPath": "v1/20261113-bf6193989151b940/manifest.json",
-  "manifestSha256": "22753b968134bc2217264ea772f44d4be957408d96f8136c54f1c370102cb518",
-  "sourceFingerprint": "18abc9168c97f727c0a85e86f12f6ee827982a44c660da12bafb95bca0c2c91f",
-  "lastPublication": "2026-11-13T01:27:16.290Z",
+  "manifestPath": "v1/20261201-1a5399fff22773a7/manifest.json",
+  "manifestSha256": "53ad0396cbe8a7c5a08ff9ed2b7b7f157b7e9cb8a96a99372b016472d767e811",
+  "sourceFingerprint": "12e583535b795f6a681ec981212f2b8ce9760e771971bca3f2e6bcf24f931827",
+  "lastPublication": "2026-12-01T00:06:24.378Z",
   "history": [
-    {
-      "at": "2026-10-15T23:06:53.704Z",
-      "egressBytes": 478279589
-    },
-    {
-      "at": "2026-10-22T23:34:49.745Z",
-      "egressBytes": 257100347
-    },
-    {
-      "at": "2026-10-30T00:18:18.985Z",
-      "egressBytes": 248870553
-    },
     {
       "at": "2026-11-06T01:06:16.812Z",
       "egressBytes": 250627638
@@ -26,6 +14,10 @@
     {
       "at": "2026-11-13T01:27:16.290Z",
       "egressBytes": 250530736
+    },
+    {
+      "at": "2026-12-01T00:06:24.378Z",
+      "egressBytes": 254609979
     }
   ]
 }
