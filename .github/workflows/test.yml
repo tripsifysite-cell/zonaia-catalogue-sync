@@ -13,4 +13,4 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: node --test core.test.mjs integration.test.mjs
+      - run: node --test core.test.mjs integration.test.mjs ci-budget.test.mjs
