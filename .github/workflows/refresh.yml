@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Offline tests before secret-bearing step
-        run: node --test core.test.mjs integration.test.mjs
+        run: node --test core.test.mjs integration.test.mjs ci-budget.test.mjs
       - name: Bounded refresh from reviewed main
         run: node --max-old-space-size=4096 sync.mjs
         env:
@@ -36,4 +36,4 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           CATALOGUE_PUBLISHER_EMAIL: ${{ secrets.CATALOGUE_PUBLISHER_EMAIL }}
           CATALOGUE_PUBLISHER_PASSWORD: ${{ secrets.CATALOGUE_PUBLISHER_PASSWORD }}
-          PAGES_DEPLOY_HOOK: ${{ secrets.PAGES_DEPLOY_HOOK }}
+          CATALOGUE_PUBLICATION_DRIVER: github-pages-ci

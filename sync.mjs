@@ -1,9 +1,11 @@
 import {tables,id,fingerprint,validateInventory,mergeRows,encodeSnapshot,decodeSnapshot,digest,checkBudget,validatePin,metadataFields,mergeMetadata} from './core.mjs'
+import {ciPublicationBudget} from './ci-budget.mjs'
 
 const repository='tripsifysite-cell/zonaia-catalogue-sync'
 const bucket='zonaia-build-snapshots'
 let stage='configuration',requests=0,received=0,sourceBytes=0
 const bootstrap=process.env.BOOTSTRAP==='true'
+const ciDriver=process.env.CATALOGUE_PUBLICATION_DRIVER==='github-pages-ci'
 const now=new Date(),at=now.toISOString()
 async function read(response,limit) {
   if(!response.ok) throw Error(`HTTP_${response.status}`)
@@ -26,8 +28,8 @@ try {
   if(!/^https:\/\/[a-z]{20}[.]supabase[.]co$/.test(base||''))throw Error('SOURCE_CONFIGURATION')
   const anon=process.env.SUPABASE_ANON_KEY,email=process.env.CATALOGUE_PUBLISHER_EMAIL,password=process.env.CATALOGUE_PUBLISHER_PASSWORD
   if(!anon||!email||!password||!process.env.GH_TOKEN)throw Error('MISSING_CREDENTIALS')
-  const hook=new URL(process.env.PAGES_DEPLOY_HOOK||'')
-  if(hook.origin!=='https://api.cloudflare.com'||!/^\/client\/v4\/pages\/webhooks\/deploy_hooks\/[a-f0-9-]+$/.test(hook.pathname)||hook.search)throw Error('HOOK_CONFIGURATION')
+  const hook=ciDriver?null:new URL(process.env.PAGES_DEPLOY_HOOK||'')
+  if(!ciDriver&&(hook.origin!=='https://api.cloudflare.com'||!/^\/client\/v4\/pages\/webhooks\/deploy_hooks\/[a-f0-9-]+$/.test(hook.pathname)||hook.search))throw Error('HOOK_CONFIGURATION')
   stage='state'
   const stateFile=await json(`${gh}/contents/state.json?ref=state`,ghOptions())
   const state=validatePin(JSON.parse(Buffer.from(stateFile.content,'base64').toString('utf8')))
@@ -126,6 +128,7 @@ try {
   if(stored+bytes.length+1000000>500000000)throw Error('STORAGE_MAINTENANCE_REQUIRED')
   // Includes conservative allowance for the subsequent Pages download, not other builds.
   const estimated=received+bytes.length*2+1000000
+  if(ciDriver)ciPublicationBudget(received,bytes.length+100000,'0'.repeat(64),now)
   if(history.reduce((n,e)=>n+e.egressBytes,0)+estimated>2200000000)throw Error('MONTHLY_EGRESS_BUDGET')
   const prefix=`v1/${at.slice(0,10).replaceAll('-','')}-${digest(bytes).slice(0,16)}`
   const manifest={version:1,exportedAt:at,counts:snapshot.counts,compressedBytes:bytes.length,sha256:digest(bytes),chunks:[]}
@@ -141,15 +144,14 @@ try {
   stage='roundtrip'
   const verified=await download({version:1,manifestPath,manifestSha256})
   for(const name of Object.keys(tables))if(verified.counts[name]!==snapshot.counts[name])throw Error('ROUNDTRIP_MISMATCH')
-  const next={version:1,metadataSchemaVersion:2,baseline:true,manifestPath,manifestSha256,sourceFingerprint,lastPublication:at,history:[...history,{at,egressBytes:estimated}]}
+  const next={version:1,metadataSchemaVersion:2,baseline:true,manifestPath,manifestSha256,sourceFingerprint,lastPublication:at,history:[...history,{at,egressBytes:estimated}],...(ciDriver?{ciBudget:ciPublicationBudget(received,0,manifestSha256,now)}:{})}
   stage='publish-pin'
   const latest=await json(`${gh}/contents/state.json?ref=state`,ghOptions())
   if(latest.sha!==stateFile.sha)throw Error('PUBLICATION_STATE_CHANGED')
   await json(`${gh}/contents/state.json`,ghOptions('PUT',{branch:'state',sha:stateFile.sha,message:'Update validated catalogue publication pin',content:Buffer.from(JSON.stringify(next,null,2)+'\n').toString('base64')}))
   stage='trigger-pages'
-  const trigger=await json(hook.href,{method:'POST'},1000000)
-  if(trigger.success===false)throw Error('PAGES_TRIGGER_REJECTED')
-  console.log(JSON.stringify({stage:'snapshot-published-build-requested',counts:snapshot.counts,requests,receivedBytes:received,compressedBytes:bytes.length,manifestSha256}))
+  if(!ciDriver){const trigger=await json(hook.href,{method:'POST'},1000000);if(trigger.success===false)throw Error('PAGES_TRIGGER_REJECTED')}
+  console.log(JSON.stringify({stage:ciDriver?'snapshot-published-awaiting-pages-ci':'snapshot-published-build-requested',counts:snapshot.counts,requests,receivedBytes:received,compressedBytes:bytes.length,manifestSha256}))
 } catch(error){
   // Provider response bodies, URLs and arbitrary exception strings may contain secrets.
   const code=/^[A-Z0-9_]+$/.test(error.message)?error.message:'VALIDATION_OR_NETWORK_FAILURE'
