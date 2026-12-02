@@ -19,5 +19,14 @@
       "at": "2026-12-01T00:06:24.378Z",
       "egressBytes": 254609979
     }
-  ]
+  ],
+  "transitionAuthorization": {
+    "ticket": "20261201-additional-300mb",
+    "additionalLimitBytes": 300000000,
+    "priorConfirmedLowerBoundBytes": 319985224,
+    "publisherLimitBytes": 199000000,
+    "ciSeedLimitBytes": 100000000,
+    "expires": "2026-12-03T03:00:00Z",
+    "reservedAt": "2026-12-02T12:42:28.502Z"
+  }
 }
