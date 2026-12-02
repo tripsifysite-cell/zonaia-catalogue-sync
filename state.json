@@ -2,10 +2,10 @@
   "version": 1,
   "metadataSchemaVersion": 2,
   "baseline": true,
-  "manifestPath": "v1/20261201-1a5399fff22773a7/manifest.json",
-  "manifestSha256": "53ad0396cbe8a7c5a08ff9ed2b7b7f157b7e9cb8a96a99372b016472d767e811",
-  "sourceFingerprint": "12e583535b795f6a681ec981212f2b8ce9760e771971bca3f2e6bcf24f931827",
-  "lastPublication": "2026-12-01T00:06:24.378Z",
+  "manifestPath": "v1/20261202-50cd33b05d469fee/manifest.json",
+  "manifestSha256": "d20e1919dd9e37391b81963f9d4a22cea510c549f339981b353d70eee1feca7c",
+  "sourceFingerprint": "4bbfc2bd0b3812f08d21ca90fd2d10e1bc6b66250107b92c8016a568548bdb2e",
+  "lastPublication": "2026-12-02T12:42:28.502Z",
   "history": [
     {
       "at": "2026-11-06T01:06:16.812Z",
@@ -18,6 +18,10 @@
     {
       "at": "2026-12-01T00:06:24.378Z",
       "egressBytes": 254609979
+    },
+    {
+      "at": "2026-12-02T12:42:28.502Z",
+      "egressBytes": 248832703
     }
   ],
   "transitionAuthorization": {
@@ -28,5 +32,22 @@
     "ciSeedLimitBytes": 100000000,
     "expires": "2026-12-03T03:00:00Z",
     "reservedAt": "2026-12-02T12:42:28.502Z"
+  },
+  "ciBudget": {
+    "version": 1,
+    "week": "2026-11-30",
+    "manifestSha256": "d20e1919dd9e37391b81963f9d4a22cea510c549f339981b353d70eee1feca7c",
+    "upstreamBytes": 168836601,
+    "ciSeedLimitBytes": 100000000,
+    "scope": "recorded-catalogue-publisher-plus-pages-ci",
+    "transitionAuthorization": {
+      "ticket": "20261201-additional-300mb",
+      "additionalLimitBytes": 300000000,
+      "priorConfirmedLowerBoundBytes": 319985224,
+      "publisherLimitBytes": 199000000,
+      "ciSeedLimitBytes": 100000000,
+      "expires": "2026-12-03T03:00:00Z",
+      "reservedAt": "2026-12-02T12:42:28.502Z"
+    }
   }
 }
