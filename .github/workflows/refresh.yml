@@ -6,6 +6,10 @@ on:
         description: One-time initial full baseline (never a retry fallback)
         type: boolean
         default: false
+      transition_20261201:
+        description: Excepción única ya autorizada; hasta 199 MB publicador + reserva 100 MB CI, sin borrar historial
+        type: boolean
+        default: false
   schedule:
     - cron: '37 20 * * 4'
 permissions:
@@ -37,3 +41,4 @@ jobs:
           CATALOGUE_PUBLISHER_EMAIL: ${{ secrets.CATALOGUE_PUBLISHER_EMAIL }}
           CATALOGUE_PUBLISHER_PASSWORD: ${{ secrets.CATALOGUE_PUBLISHER_PASSWORD }}
           CATALOGUE_PUBLICATION_DRIVER: github-pages-ci
+          TRANSITION_TICKET: ${{ inputs.transition_20261201 && '20261201-additional-300mb' || '' }}

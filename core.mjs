@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { legacyPublishedSlugs } from './editorial-legacy.mjs'
+import {validTransition} from './ci-budget.mjs'
 
 export const tables = {
   ias: { table: 'ias', max: 50000, fields: 'id,name,slug,primary_category,price,license,short_description,long_description,url,screenshot_imgbb_url,logo_imgbb_url,screenshot_url,logo_url,created_at,updated_at' },
@@ -89,12 +90,12 @@ export function validatePin(state) {
   if (state.version !== 1 || !/^v1\/[0-9]{8}-[a-f0-9]{16}\/manifest[.]json$/.test(state.manifestPath || '') || !/^[a-f0-9]{64}$/.test(state.manifestSha256 || '')) throw Error('Invalid publication pin')
   return state
 }
-export function checkBudget(state, now, bootstrap=false) {
+export function checkBudget(state, now, bootstrap=false, authorization=null) {
   validatePin(state)
   if (state.baseline !== true && !bootstrap) throw Error('Initial baseline requires explicit manual bootstrap')
   if (state.baseline === true && bootstrap) throw Error('Bootstrap already completed; full fallback forbidden')
   const recent = (state.history || []).filter(entry => Date.parse(entry.at) > now-31*86400000)
   if (recent.length >= 5 || recent.some(e=>!Number.isFinite(e.egressBytes)) || recent.reduce((n,e)=>n+e.egressBytes,0)>1800000000) throw Error('Monthly publication budget reached')
-  if (recent.some(e=>Date.parse(e.at)>now-6*86400000)) throw Error('Minimum six days between publications')
+  if (recent.some(e=>Date.parse(e.at)>now-6*86400000)&&!validTransition(authorization,new Date(now))) throw Error('Minimum six days between publications')
   return recent
 }
