@@ -1,5 +1,6 @@
 import {tables,id,fingerprint,validateInventory,mergeRows,encodeSnapshot,decodeSnapshot,digest,checkBudget,validatePin,metadataFields,mergeMetadata} from './core.mjs'
 import {ciPublicationBudget,transitionReservation} from './ci-budget.mjs'
+import {collectInventory} from './inventory.mjs'
 
 const repository='tripsifysite-cell/zonaia-catalogue-sync'
 const bucket='zonaia-build-snapshots'
@@ -8,16 +9,18 @@ const bootstrap=process.env.BOOTSTRAP==='true'
 const ciDriver=process.env.CATALOGUE_PUBLICATION_DRIVER==='github-pages-ci'
 const now=new Date(),at=now.toISOString()
 let authorization=null
+const inventoryOnly=process.env.INVENTORY_ONLY==='true'
+let inventoryContext=null
 async function read(response,limit) {
   if(!response.ok) throw Error(`HTTP_${response.status}`)
-  const totalLimit=process.env.TRANSITION_TICKET?199000000:650000000
+  const totalLimit=inventoryOnly?6000000:process.env.TRANSITION_TICKET?199000000:650000000
   if(Number(response.headers.get('content-length'))>limit||received+Number(response.headers.get('content-length')||0)>totalLimit) throw Error('RESPONSE_LIMIT')
   const parts=[]; let size=0
   for await(const chunk of response.body){size+=chunk.length;received+=chunk.length;if(size>limit||received>totalLimit)throw Error('BYTE_BUDGET');parts.push(Buffer.from(chunk))}
   return Buffer.concat(parts)
 }
 async function request(url,options={},limit=1000000){
-  if(++requests>(bootstrap?1800:500))throw Error('REQUEST_BUDGET')
+  if(++requests>(inventoryOnly?100:bootstrap?1800:500))throw Error('REQUEST_BUDGET')
   return read(await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(60000)}),limit)
 }
 const json=async(url,options,limit)=>JSON.parse((await request(url,options,limit)).toString('utf8'))
@@ -26,6 +29,7 @@ const gh=`https://api.github.com/repos/${repository}`
 const ghOptions=(method='GET',body)=>({method,headers:ghHeaders,...(body?{body:JSON.stringify(body)}:{})})
 try {
   if(process.env.GITHUB_REPOSITORY!==repository||process.env.GITHUB_REF!=='refs/heads/main'||!['schedule','workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME))throw Error('UNREVIEWED_CONTEXT')
+  if(inventoryOnly&&(bootstrap||process.env.TRANSITION_TICKET))throw Error('INVENTORY_ONLY_INCOMPATIBLE')
   const base=process.env.SUPABASE_URL?.replace(/\/$/,'')
   if(!/^https:\/\/[a-z]{20}[.]supabase[.]co$/.test(base||''))throw Error('SOURCE_CONFIGURATION')
   const anon=process.env.SUPABASE_ANON_KEY,email=process.env.CATALOGUE_PUBLISHER_EMAIL,password=process.env.CATALOGUE_PUBLISHER_PASSWORD
@@ -52,27 +56,14 @@ try {
   const session=await json(base+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:anon,'Content-Type':'application/json'},body:JSON.stringify({email,password})})
   if(!session.access_token||session.user?.app_metadata?.purpose!=='zonaia_snapshot_publisher')throw Error('PUBLISHER_IDENTITY')
   const headers={apikey:anon,Authorization:`Bearer ${session.access_token}`}
-  const inventory=async()=>{
-    const all={}
-    for(const [name,config] of Object.entries(tables)){
-      const rows=[];let after='0'
-      while(true){
-        const params=new URLSearchParams({select:name==='blog'?'id,updated_at,status':'id,updated_at',order:'id.asc',limit:'1000',id:`gt.${after}`})
-        const bytes=await request(`${base}/rest/v1/${config.table}?${params}`,{headers},1000000)
-        sourceBytes+=bytes.length
-        if(sourceBytes>(bootstrap?380000000:60000000))throw Error('SOURCE_BUDGET')
-        const page=JSON.parse(bytes)
-        if(!Array.isArray(page)||page.length>1000)throw Error('INVENTORY_RESPONSE')
-        if(!page.length)break
-        for(const r of page){if(BigInt(id(r.id))<=BigInt(after))throw Error('INVENTORY_PROGRESS');after=id(r.id);rows.push(r)}
-        if(rows.length>=config.max)throw Error('ROW_BUDGET')
-      }
-      all[name]=validateInventory(rows,config.max)
-    }
-    return all
-  }
+  const inventory=()=>collectInventory({tables,request,base,headers,
+    onPage:context=>{inventoryContext=context},
+    onBytes:size=>{sourceBytes+=size;if(sourceBytes>(inventoryOnly?6000000:bootstrap?380000000:60000000))throw Error('SOURCE_BUDGET')}
+  })
   stage='inventory'
   const before=await inventory(),sourceFingerprint=fingerprint(before)
+  inventoryContext=null
+  if(inventoryOnly){console.log(JSON.stringify({stage:'inventory-verified',counts:Object.fromEntries(Object.entries(before).map(([name,rows])=>[name,rows.length])),requests,receivedBytes:received,publication:false}));process.exit(0)}
   if(!bootstrap&&state.metadataSchemaVersion===2&&sourceFingerprint===state.sourceFingerprint){
     const marker=await json('https://www.zonaia.com.ar/catalogue-version.json',{},10000)
     if(marker.manifestSha256!==state.manifestSha256)throw Error('PREVIOUS_DEPLOYMENT_PENDING')
@@ -169,6 +160,6 @@ try {
 } catch(error){
   // Provider response bodies, URLs and arbitrary exception strings may contain secrets.
   const code=/^[A-Z0-9_]+$/.test(error.message)?error.message:'VALIDATION_OR_NETWORK_FAILURE'
-  console.error(JSON.stringify({stage,code,requests,receivedBytes:received,publicationVerified:false}))
+  console.error(JSON.stringify({stage,code,...(inventoryContext?{inventory:inventoryContext}:{}),requests,receivedBytes:received,publicationVerified:false}))
   process.exitCode=1
 }
