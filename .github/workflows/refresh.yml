@@ -2,6 +2,10 @@ name: Controlled catalogue refresh
 on:
   workflow_dispatch:
     inputs:
+      inventory_only:
+        description: Solo inventario de metadatos, máximo 6 MB; sin Storage, publicación ni despliegue
+        type: boolean
+        default: false
       bootstrap:
         description: One-time initial full baseline (never a retry fallback)
         type: boolean
@@ -30,12 +34,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Offline tests before secret-bearing step
-        run: node --test core.test.mjs integration.test.mjs ci-budget.test.mjs
+        run: node --test core.test.mjs integration.test.mjs ci-budget.test.mjs inventory.test.mjs
       - name: Bounded refresh from reviewed main
         run: node --max-old-space-size=4096 sync.mjs
         env:
           GH_TOKEN: ${{ github.token }}
           BOOTSTRAP: ${{ inputs.bootstrap || false }}
+          INVENTORY_ONLY: ${{ inputs.inventory_only || false }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           CATALOGUE_PUBLISHER_EMAIL: ${{ secrets.CATALOGUE_PUBLISHER_EMAIL }}

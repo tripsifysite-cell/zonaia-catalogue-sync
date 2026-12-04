@@ -15,6 +15,7 @@ process.env.CATALOGUE_PUBLISHER_EMAIL='test@example.invalid'
 process.env.CATALOGUE_PUBLISHER_PASSWORD='test-only'
 process.env.PAGES_DEPLOY_HOOK='https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/1234-abcd'
 process.env.BOOTSTRAP=['bootstrap','source-failure','corrupt-roundtrip','upload-failure','storage-full'].includes(scenario)?'true':'false'
+process.env.INVENTORY_ONLY=scenario==='inventory-only'?'true':'false'
 if(scenario.startsWith('transition-')){
  const RealDate=Date;globalThis.Date=class extends RealDate{constructor(...args){super(...(args.length?args:['2026-12-01T23:40:00Z']))}static now(){return new RealDate('2026-12-01T23:40:00Z').getTime()}};
  process.env.TRANSITION_TICKET=transitionTicket;process.env.CATALOGUE_PUBLICATION_DRIVER='github-pages-ci';
